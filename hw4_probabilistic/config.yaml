@@ -1,0 +1,35 @@
+# Все настройки эксперимента ДЗ 4 в одном месте.
+
+data:
+  path: data/Online Retail.xlsx
+  min_train_sale_days: 5        # товар входит в оценку, если в train у него не меньше 5 дней с продажами
+  recent_days: 56               # и если он продавался хотя бы раз за 56 дней до точки старта
+  sparse_share: 0.10            # группы по доле рабочих дней с продажами в train:
+  regular_share: 0.40           #   < 0.10 редкие, 0.10–0.40 средние, >= 0.40 регулярные
+
+split:
+  horizon: 14                   # дней
+  val_start: 2011-09-17         # первый день validation
+  test_start: 2011-10-15        # первый день test, последний день данных 2011-12-09
+  origin_step: 14               # шаг между точками старта прогноза в validation и test
+
+baseline:
+  season: 7                     # недельная сезонность
+  history: 56                   # дней истории, по которым считаются квантили ошибок
+
+model:
+  quantiles: [0.1, 0.5, 0.9]
+  context: 56                   # дней истории на входе сети (выбирается по validation)
+  hidden: 64                    # размер LSTM (выбирается по validation)
+  layers: 1
+  dropout: 0.1
+  lr: 0.001
+  batch_size: 256
+  windows_per_epoch: 20000      # сколько случайных окон из train берётся за эпоху
+  max_epochs: 40
+  patience: 5                   # ранняя остановка по pinball loss на validation
+  seed: 0
+
+tuning:                         # варианты, которые сравниваются на validation
+  context: [28, 56]
+  hidden: [32, 64]
