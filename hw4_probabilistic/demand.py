@@ -1,6 +1,6 @@
 """
 Функции для ДЗ 4: панель дневных рядов спроса по товарам, seasonal-naive baseline,
-метрики вероятностного прогноза и графики. Нейросеть лежит в model.py.
+метрики вероятностного прогноза и графики.
 """
 from __future__ import annotations
 
@@ -12,9 +12,6 @@ from pathlib import Path
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
-
-QUANTILES = ["P10", "P50", "P90"]
-
 
 # --------------------------------------------------------------------------------------
 # Данные
@@ -37,8 +34,9 @@ def clean_sales(df: pd.DataFrame) -> pd.DataFrame:
     Строки продаж товаров:
       * только настоящие товары: код начинается с пяти цифр (без почтовых сборов, ручных правок, подарочных карт);
       * без отмен и строк с нулевой или отрицательной ценой или количеством;
-      * без продаж, которые потом отменили: отмена с тем же покупателем, товаром и количеством
-        убирает последнюю продажу перед ней. Так уходят, например, ошибочные заказы на 74 и 81 тысячу штук.
+      * без продаж, отменённых в тот же календарный день: отмена с тем же покупателем,
+        товаром и количеством убирает последнюю продажу перед ней. Так уходят ошибочные
+        заказы на 74 и 81 тысячу штук, а поздние возвраты не меняют известную историю.
     """
     df = df[df["StockCode"].str.match(r"^\d{5}")]
     is_cancel = df["InvoiceNo"].str.startswith("C")
@@ -48,7 +46,8 @@ def clean_sales(df: pd.DataFrame) -> pd.DataFrame:
     cancels = cancels.assign(Quantity=-cancels["Quantity"])[["CustomerID", "StockCode", "Quantity", "InvoiceDate"]]
     pairs = sales.dropna(subset=["CustomerID"]).reset_index().merge(
         cancels, on=["CustomerID", "StockCode", "Quantity"], suffixes=("", "_cancel"))
-    pairs = pairs[pairs["InvoiceDate_cancel"] >= pairs["InvoiceDate"]].sort_values("InvoiceDate")
+    same_day = pairs["InvoiceDate_cancel"].dt.normalize() == pairs["InvoiceDate"].dt.normalize()
+    pairs = pairs[same_day & (pairs["InvoiceDate_cancel"] >= pairs["InvoiceDate"])].sort_values("InvoiceDate")
     cancelled = (pairs.groupby(["CustomerID", "StockCode", "Quantity", "InvoiceDate_cancel"]).tail(1)
                  .drop_duplicates("index")["index"])
 
@@ -147,7 +146,7 @@ def seasonal_naive(panel: pd.DataFrame, origin: pd.Timestamp, products: list[str
             "P90": np.clip(p50.values + np.nan_to_num(p90), 0, None),
         }))
     out = pd.concat(rows, ignore_index=True)
-    out[QUANTILES] = np.sort(out[QUANTILES].values, axis=1)   # на всякий случай P10 <= P50 <= P90
+    out[["P10", "P50", "P90"]] = np.sort(out[["P10", "P50", "P90"]].values, axis=1)   # на всякий случай P10 <= P50 <= P90
     return out
 
 
@@ -185,7 +184,7 @@ def pinball(y: np.ndarray, q: np.ndarray, tau: float) -> np.ndarray:
 
 def metrics(fc: pd.DataFrame, by: list[str]) -> pd.DataFrame:
     """
-    Метрики по группам, усреднённые по всем товаро-дням:
+    Метрики по группам, усреднённые по всем товаро-дням, без округления для подбора модели:
       MAE P50; pinball loss для P10, P50, P90 и их среднее;
       coverage — доля фактов внутри [P10, P90] (в идеале 80 %); средняя ширина интервала.
     """
@@ -209,7 +208,7 @@ def metrics(fc: pd.DataFrame, by: list[str]) -> pd.DataFrame:
         "ширина": g["width"].mean(),
         "товаро-дней": g.size(),
     })
-    return out.round(2)
+    return out
 
 
 # --------------------------------------------------------------------------------------
