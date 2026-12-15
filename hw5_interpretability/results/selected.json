@@ -1,0 +1,22 @@
+{
+  "DLinear": {
+    "params": {
+      "context": 56,
+      "kernel": 15,
+      "horizon": 14
+    },
+    "epochs": 10,
+    "validation_MAE": 6.88088067181381
+  },
+  "N-BEATS": {
+    "params": {
+      "context": 28,
+      "hidden": 32,
+      "horizon": 14,
+      "degree": 2,
+      "blocks": 2
+    },
+    "epochs": 33,
+    "validation_MAE": 6.485279510108307
+  }
+}

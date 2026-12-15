@@ -1,0 +1,2 @@
+-r ../hw4_probabilistic/requirements.txt
+nbclient>=0.10
